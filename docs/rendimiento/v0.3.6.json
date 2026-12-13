@@ -1,0 +1,160 @@
+{
+  "date": "2026-12-13",
+  "mac": "Mac mini M4",
+  "server_bundle_version": "0.3.0",
+  "viewer": "Galaxy Tab S8 Ultra",
+  "android": 16,
+  "viewer_version": "0.3.6",
+  "viewer_mode": "standard",
+  "video_codec": "H.264",
+  "source_size_px": [
+    1920,
+    1200
+  ],
+  "source_target_hz": 120,
+  "test_pattern": "full-screen",
+  "seconds_per_run": 12,
+  "transports": {
+    "usb": {
+      "link_mbps": 480,
+      "runs": [
+        {
+          "source_hz": 119.8,
+          "panel_hz": 120.0,
+          "fps": 73.58,
+          "frames_presented": 874,
+          "decoder_to_present_ms": {
+            "samples": 874,
+            "p50": 19.65,
+            "p95": 25.56,
+            "p99": 27.19
+          },
+          "time_between_presentations_ms": {
+            "samples": 873,
+            "p50": 8.27,
+            "p95": 24.82,
+            "p99": 33.1
+          }
+        },
+        {
+          "source_hz": 119.8,
+          "panel_hz": 120.0,
+          "fps": 71.74,
+          "frames_presented": 848,
+          "decoder_to_present_ms": {
+            "samples": 848,
+            "p50": 19.68,
+            "p95": 25.77,
+            "p99": 26.97
+          },
+          "time_between_presentations_ms": {
+            "samples": 847,
+            "p50": 8.27,
+            "p95": 24.82,
+            "p99": 33.1
+          }
+        }
+      ],
+      "network_rtt_ms": null,
+      "lost_pings": null
+    },
+    "wifi_router": {
+      "frequency_mhz": 5220,
+      "channel": 44,
+      "runs": [
+        {
+          "source_hz": 119.9,
+          "panel_hz": 120.0,
+          "fps": 87.83,
+          "frames_presented": 1054,
+          "decoder_to_present_ms": {
+            "samples": 1054,
+            "p50": 19.23,
+            "p95": 24.22,
+            "p99": 26.04
+          },
+          "time_between_presentations_ms": {
+            "samples": 1053,
+            "p50": 8.27,
+            "p95": 24.82,
+            "p99": 33.1
+          }
+        },
+        {
+          "source_hz": 119.8,
+          "panel_hz": 120.0,
+          "fps": 88.92,
+          "frames_presented": 1056,
+          "decoder_to_present_ms": {
+            "samples": 1056,
+            "p50": 19.1,
+            "p95": 24.12,
+            "p99": 25.79
+          },
+          "time_between_presentations_ms": {
+            "samples": 1055,
+            "p50": 8.27,
+            "p95": 16.55,
+            "p99": 33.1
+          }
+        }
+      ],
+      "network_rtt_ms": {
+        "samples": 110,
+        "p50": 12.1,
+        "p95": 22.2,
+        "p99": 29.2
+      },
+      "lost_pings": 0
+    },
+    "wifi_directo": {
+      "frequency_mhz": 5180,
+      "channel": 36,
+      "runs": [
+        {
+          "source_hz": 119.8,
+          "panel_hz": 120.0,
+          "fps": 98.43,
+          "frames_presented": 1173,
+          "decoder_to_present_ms": {
+            "samples": 1173,
+            "p50": 20.43,
+            "p95": 24.54,
+            "p99": 25.67
+          },
+          "time_between_presentations_ms": {
+            "samples": 1172,
+            "p50": 8.27,
+            "p95": 16.55,
+            "p99": 16.55
+          }
+        },
+        {
+          "source_hz": 119.8,
+          "panel_hz": 120.0,
+          "fps": 101.41,
+          "frames_presented": 1195,
+          "decoder_to_present_ms": {
+            "samples": 1195,
+            "p50": 19.71,
+            "p95": 24.12,
+            "p99": 24.87
+          },
+          "time_between_presentations_ms": {
+            "samples": 1194,
+            "p50": 8.27,
+            "p95": 16.55,
+            "p99": 16.55
+          }
+        }
+      ],
+      "network_rtt_ms": {
+        "samples": 110,
+        "p50": 5.59,
+        "p95": 10.7,
+        "p99": 20.2
+      },
+      "lost_pings": 0
+    }
+  }
+}

@@ -34,6 +34,17 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 Conecta la tablet y el Mac a una red donde puedan alcanzarse. En la tablet, introduce la IP del Mac que aparece en la aplicación, el puerto **47774** y el código. Pulsa **Conectar por red**. Si el Mac está por Ethernet y la tablet por Wi‑Fi, pueden conectarse igualmente cuando pertenecen a la misma red.
 
+### Wi-Fi directo desde el Mac
+
+El Mac puede mantener Internet por Ethernet y crear su propio punto de acceso Wi‑Fi para la tablet. El vídeo, el audio y los controles viajan entre ambos por ese enlace local.
+
+1. Conecta el Mac por Ethernet. En **Ajustes del Sistema → General → Compartir → Compartir Internet**, elige **Ethernet** como origen y **Wi‑Fi** como destino.
+2. En **Opciones de Wi‑Fi**, elige un nombre y una contraseña para la red. Selecciona un canal de **5 GHz** si macOS lo ofrece. Las pruebas de esta versión usaron el **canal 36**.
+3. Activa **Compartir Internet** y conecta la tablet a la red nueva.
+4. En el visor, elige **Conectar por red** e introduce la dirección del Mac en esa red, el puerto **47774** y el mismo código. Si el servidor muestra varias IP, usa la puerta de enlace que indica la tablet en los detalles de la red. En el equipo de prueba fue `192.168.2.1`.
+
+[Guía de macOS para compartir Internet](https://support.apple.com/es-es/guide/mac-help/mchlp1540/mac)
+
 ### USB-C
 
 1. Usa un cable USB-C con datos. Instala **Android Platform Tools** en el Mac y activa **Depuración USB** en las opciones de desarrollador de la tablet.
@@ -77,15 +88,21 @@ Para invalidar un código, detén el servidor, elimina el archivo `~/Library/App
 
 ## Mediciones de rendimiento
 
-Mediciones de **v0.3.4** en un Mac mini M4 y una Galaxy Tab S8 Ultra con Android 16. La pantalla virtual estaba a 1920 × 1200 y 120 Hz. Se usó una animación ligera con el audio desactivado. Las barras de tiempo muestran la mediana (p50) y las marcas indican el p95.
+Mediciones con el visor Android **v0.3.6** en modo estándar, un Mac mini M4 y una Galaxy Tab S8 Ultra con Android 16. La pantalla virtual estaba a **1920 × 1200 y 120 Hz**. Para cada conexión se hicieron dos pruebas de 12 segundos con movimiento a pantalla completa. El cable negoció a **480 Mb/s** y ambas conexiones Wi‑Fi usaron **5 GHz**.
 
-![Rendimiento por Wi-Fi y USB-C, con latencia de vídeo, latencia de input y cuadros por segundo](docs/rendimiento/resumen-rendimiento.png)
+| Conexión | FPS promedio | Presentación en Android p50 / p95 | Ping p50 / p95 |
+| --- | ---: | ---: | ---: |
+| USB-C | 72,7 | 19,7 / 25,7 ms | — |
+| Wi‑Fi del router | 88,4 | 19,2 / 24,2 ms | 12,1 / 22,2 ms |
+| Wi‑Fi directo, canal 36 | 99,9 | 20,1 / 24,3 ms | 5,6 / 10,7 ms |
 
-![Duración por etapa de vídeo, desde la captura hasta la presentación de SurfaceFlinger](docs/rendimiento/etapas-video.png)
+![Barras horizontales de cuadros por segundo presentados en USB-C, Wi-Fi del router y Wi-Fi directo](docs/rendimiento/fps-por-conexion.png)
 
-![Duración por etapa del input, desde el visor Android hasta la publicación en Quartz](docs/rendimiento/etapas-input.png)
+![Mediana y p95 de la latencia desde MediaCodec hasta SurfaceFlinger para las tres conexiones](docs/rendimiento/presentacion-por-conexion.png)
 
-La presentación se midió hasta el compositor de Android. La primera etapa de vídeo, desde AppKit hasta ScreenCaptureKit, corresponde a una prueba local separada. La [auditoría](LATENCY_AUDIT.md) describe la ruta de vídeo y los [benchmarks](LATENCY_BENCHMARKS.md) incluyen un procedimiento reproducible para medir FPS y presentación.
+![Mediana y p95 del ping de la tablet al Mac por el router y por Wi-Fi directo](docs/rendimiento/latencia-red-wifi.png)
+
+La latencia de presentación abarca el tramo de MediaCodec al compositor de Android. El ping mide el tiempo de ida y vuelta de la red. Los [datos por prueba](docs/rendimiento/v0.3.6.json) y los [benchmarks](LATENCY_BENCHMARKS.md) incluyen el procedimiento y las mediciones históricas por etapa de vídeo y controles.
 
 ## Entornos de prueba
 

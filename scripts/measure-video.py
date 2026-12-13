@@ -22,6 +22,7 @@ def arguments():
     parser.add_argument("--serial", required=True)
     parser.add_argument("--display", default="Mac Tablet Display Audio")
     parser.add_argument("--seconds", type=int, default=10)
+    parser.add_argument("--pattern", choices=("light", "full-screen"), default="light")
     parser.add_argument("--json", type=Path, help="guarda resultados y timestamps de SurfaceFlinger")
     options = parser.parse_args()
     if options.seconds < 3:
@@ -102,7 +103,9 @@ def main():
     with tempfile.TemporaryDirectory(prefix="mactablet-bench-") as directory:
         executable = Path(directory) / "video-pattern"
         subprocess.run(["xcrun", "swiftc", str(PATTERN), "-o", str(executable)], check=True)
-        pattern = subprocess.Popen([str(executable), options.display, str(options.seconds + 3)])
+        pattern = subprocess.Popen([
+            str(executable), options.display, str(options.seconds + 4), options.pattern,
+        ])
         try:
             results = measure(stats, options.seconds)
             if pattern.wait(timeout=5) != 0:
