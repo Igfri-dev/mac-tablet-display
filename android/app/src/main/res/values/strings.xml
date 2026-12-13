@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="invalid_address">Introduce una dirección y un puerto válido.</string>
+    <string name="invalid_pairing">Introduce el código de 43 caracteres que muestra el Mac.</string>
+    <string name="connecting">Conectando al Mac…</string>
+</resources>
