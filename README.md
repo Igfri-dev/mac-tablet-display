@@ -18,7 +18,15 @@ Descarga el ZIP para Mac con Apple silicon y el APK del visor en [GitHub Release
 
 La app captura la pantalla principal de macOS cuando hay un monitor. Si inicias el servidor sin monitor, crea una pantalla virtual de hasta 120 Hz. También puedes activar **Usar pantalla virtual de hasta 120 Hz** con un monitor conectado. La pantalla virtual funciona como escritorio extendido. Cambiar de pantalla reinicia el servidor, y puedes reconectar con el código guardado.
 
-La pantalla virtual usa una interfaz no pública de CoreGraphics y su disponibilidad depende de macOS. Si la creación falla, puedes dejar conectado un adaptador **HDMI dummy** y usarlo como pantalla principal. El servidor requiere una sesión iniciada y accesible en el Mac. El desbloqueo de FileVault, el inicio de sesión desde un arranque en frío y el desbloqueo del Mac quedan fuera de esta versión. Una suspensión manual interrumpe la sesión.
+La pantalla virtual usa una interfaz no pública de CoreGraphics y su disponibilidad depende de macOS. Si la creación falla, puedes dejar conectado un adaptador **HDMI dummy** y usarlo como pantalla principal. El servidor requiere una sesión iniciada y accesible en el Mac. Una suspensión manual interrumpe la sesión.
+
+### Desbloquear FileVault desde el visor
+
+En un Mac con Apple silicon y macOS 26 o posterior, habilita **Inicio de sesión remoto** y comprueba que tu cuenta pueda desbloquear FileVault. Deja el Mac conectado por Ethernet al router y activa **Abrir al iniciar sesión** en Mac Tablet Display. [Guía de Apple sobre FileVault](https://support.apple.com/es-es/guide/deployment/dep82064ec40/web)
+
+1. Antes de reiniciar, copia la huella pública del equipo con **Huella SSH** en la app del Mac. También puedes consultarla directamente en el Mac con `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`.
+2. Conecta la tablet a la red del router. En el visor, pulsa **Desbloquear FileVault** y usa la IP del Mac en esa red, el nombre corto de tu cuenta, la huella verificada y la contraseña.
+3. Tras la confirmación de FileVault, el visor intenta conectar al servidor con el código de emparejamiento existente durante 90 segundos. Si macOS queda en la pantalla de inicio de sesión, primero debe abrirse una sesión gráfica. El visor conserva la IP, el usuario y la huella después de verificar el Mac. La contraseña solo se usa para el intento actual.
 
 ## Instalar en la tablet
 

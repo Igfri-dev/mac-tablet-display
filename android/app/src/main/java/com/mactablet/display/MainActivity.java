@@ -41,6 +41,7 @@ public final class MainActivity extends Activity implements Connection.Listener 
     private record Destination(String host, int port, String pairing, boolean smoothVideo) {}
 
     private static final int MAX_RETRIES = 5;
+    private static final long BOOT_TIMEOUT_MS = 90_000;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final Runnable reconnect = this::startConnection;
     private Destination destination;
@@ -48,6 +49,7 @@ public final class MainActivity extends Activity implements Connection.Listener 
     private boolean directVideoFailed;
     private int retries;
     private long firstFrameAt;
+    private long bootDeadline;
     private Connection session;
     private RemoteView remoteView;
     private FrameLayout viewer;
@@ -58,9 +60,11 @@ public final class MainActivity extends Activity implements Connection.Listener 
     private EditText code;
     private Button networkButton;
     private Button usbButton;
+    private Button fileVaultButton;
     private Button cancelButton;
     private CheckBox smoothVideo;
     private SharedPreferences settings;
+    private FileVaultDialog fileVaultDialog;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -119,6 +123,9 @@ public final class MainActivity extends Activity implements Connection.Listener 
         usbButton = button("Conectar por USB", false);
         usbButton.setOnClickListener(v -> connect(true));
         form.addView(usbButton, new LinearLayout.LayoutParams(-1, dp(52)));
+        fileVaultButton = button("Desbloquear FileVault", false);
+        fileVaultButton.setOnClickListener(v -> showFileVault());
+        form.addView(fileVaultButton, new LinearLayout.LayoutParams(-1, dp(52)));
         cancelButton = button("Cancelar", false);
         cancelButton.setOnClickListener(v -> disconnect("Conexión cancelada."));
         cancelButton.setVisibility(View.GONE);
@@ -152,6 +159,23 @@ public final class MainActivity extends Activity implements Connection.Listener 
     }
 
     private void connect(boolean usb) {
+        connect(usb, 0);
+    }
+
+    private void showFileVault() {
+        fileVaultDialog = new FileVaultDialog(this, settings, address.getText().toString().trim(),
+                (host, result) -> {
+                    address.setText(host);
+                    if (result == FileVaultSsh.Result.UNLOCKED) {
+                        connect(false, SystemClock.elapsedRealtime() + BOOT_TIMEOUT_MS);
+                    } else {
+                        connect(false);
+                    }
+                });
+        fileVaultDialog.show();
+    }
+
+    private void connect(boolean usb, long deadline) {
         if (session != null) {
             return;
         }
@@ -176,6 +200,7 @@ public final class MainActivity extends Activity implements Connection.Listener 
             return;
         }
         destination = new Destination(host, localPort, pairing, smoothVideo != null && smoothVideo.isChecked());
+        bootDeadline = deadline;
         directVideoFailed = false;
         retries = 0;
         startConnection();
@@ -188,7 +213,8 @@ public final class MainActivity extends Activity implements Connection.Listener 
         firstFrameAt = -1;
         Connection connection = new Connection(destination.host(), destination.port(), destination.pairing(), this);
         session = connection;
-        showConnecting(getString(R.string.connecting));
+        showConnecting(bootDeadline != 0 ? "Esperando a que abra el escritorio del Mac…"
+                : getString(R.string.connecting));
         connection.start();
     }
 
@@ -199,6 +225,7 @@ public final class MainActivity extends Activity implements Connection.Listener 
         }
         networkButton.setEnabled(false);
         usbButton.setEnabled(false);
+        fileVaultButton.setEnabled(false);
         address.setEnabled(false);
         port.setEnabled(false);
         code.setEnabled(false);
@@ -242,6 +269,7 @@ public final class MainActivity extends Activity implements Connection.Listener 
 
     private void disconnect(String message) {
         destination = null;
+        bootDeadline = 0;
         mainHandler.removeCallbacks(reconnect);
         showDisconnected(message);
     }
@@ -263,6 +291,7 @@ public final class MainActivity extends Activity implements Connection.Listener 
     public void connected(Connection connection, int width, int height) {
         runOnUiThread(() -> {
             if (session == connection) {
+                bootDeadline = 0;
                 showViewer(connection, width, height);
             }
         });
@@ -299,14 +328,22 @@ public final class MainActivity extends Activity implements Connection.Listener 
             if (firstFrameAt >= 0 && SystemClock.elapsedRealtime() - firstFrameAt >= 10_000) {
                 retries = 0;
             }
-            if (retry && foreground && destination != null && retries < MAX_RETRIES) {
+            if (retry && foreground && destination != null && bootDeadline != 0
+                    && SystemClock.elapsedRealtime() < bootDeadline) {
+                String message = "FileVault desbloqueado. Esperando el escritorio del Mac…";
+                showDisconnected(message);
+                showConnecting(message);
+                mainHandler.postDelayed(reconnect, 3_000);
+            } else if (retry && foreground && destination != null && bootDeadline == 0 && retries < MAX_RETRIES) {
                 retries++;
                 String message = reason + " Reconectando (" + retries + "/" + MAX_RETRIES + ")…";
                 showDisconnected(message);
                 showConnecting(message);
                 mainHandler.postDelayed(reconnect, 500L * retries);
             } else {
-                disconnect(reason);
+                disconnect(retry && bootDeadline != 0
+                        ? "FileVault se desbloqueó. El servidor estará disponible al iniciar sesión en el Mac."
+                        : reason);
             }
         });
     }
@@ -369,6 +406,10 @@ public final class MainActivity extends Activity implements Connection.Listener 
     @Override
     protected void onStop() {
         foreground = false;
+        if (fileVaultDialog != null) {
+            fileVaultDialog.dismiss();
+            fileVaultDialog = null;
+        }
         mainHandler.removeCallbacks(reconnect);
         if (destination != null) {
             showDisconnected("Sesión en pausa.");

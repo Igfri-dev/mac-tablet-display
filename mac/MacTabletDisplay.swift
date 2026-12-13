@@ -2,6 +2,7 @@ import AppKit
 import ApplicationServices
 import CoreMedia
 import CoreVideo
+import CryptoKit
 import Darwin
 import ScreenCaptureKit
 import ServiceManagement
@@ -135,7 +136,8 @@ final class MacTabletDisplay: NSObject, NSApplicationDelegate {
         showButton = button("Mostrar código", #selector(toggleReveal))
         showButton.isEnabled = false
         content.addArrangedSubview(NSStackView(views: [
-            showButton, copyButton, button("Actualizar direcciones", #selector(updateAddresses))
+            showButton, copyButton, button("Actualizar direcciones", #selector(updateAddresses)),
+            button("Huella SSH", #selector(copySSHFingerprint))
         ]))
 
         let usb = NSTextField(labelWithString: "USB: adb reverse tcp:47774 tcp:47774")
@@ -233,6 +235,21 @@ final class MacTabletDisplay: NSObject, NSApplicationDelegate {
         guard let code else { return }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(code, forType: .string)
+    }
+
+    @objc private func copySSHFingerprint() {
+        let path = "/etc/ssh/ssh_host_ed25519_key.pub"
+        guard let text = try? String(contentsOfFile: path, encoding: .utf8),
+              let value = text.split(whereSeparator: \.isWhitespace).dropFirst().first,
+              let publicKey = Data(base64Encoded: String(value)) else {
+            status.stringValue = "No se encontró la clave pública SSH. Revisa Inicio de sesión remoto en Compartir."
+            return
+        }
+        let hash = Data(SHA256.hash(data: publicKey)).base64EncodedString()
+        let fingerprint = "SHA256:" + hash.replacingOccurrences(of: "=", with: "")
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(fingerprint, forType: .string)
+        status.stringValue = "Huella SSH copiada. Úsala al configurar FileVault en la tablet."
     }
 
     private func updatePairing() {
