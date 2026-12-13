@@ -6,21 +6,28 @@ import android.media.MediaCodecList;
 import android.media.MediaFormat;
 import android.os.Handler;
 import android.os.HandlerThread;
+import android.util.Log;
 import android.view.Surface;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.ArrayDeque;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
 final class VideoDecoder implements AutoCloseable {
     private record Frame(byte[] bytes, boolean keyframe, boolean localCopy) {}
     private static final int MAX_QUEUED_FRAMES = 4;
     private static final String MIME = MediaFormat.MIMETYPE_VIDEO_AVC;
+    private static final String TAG = "MacDisplayVideo";
+    private static final String QTI_DECODE_ORDER = "vendor.qti-ext-dec-picture-order.enable";
+    private static final Set<String> REJECTED_DECODE_ORDER = ConcurrentHashMap.newKeySet();
 
     private final HandlerThread thread = new HandlerThread("Mac display video");
     private final Handler handler;
-    private final MediaCodec codec;
+    private MediaCodec codec;
+    private boolean decodeOrder;
     private final Runnable onFrame;
     private final Runnable onInput;
     private final Consumer<String> onError;
@@ -41,20 +48,72 @@ final class VideoDecoder implements AutoCloseable {
         format.setFloat(MediaFormat.KEY_OPERATING_RATE, 120);
         format.setInteger(MediaFormat.KEY_LOW_LATENCY, 1);
         setCodecData(format, firstFrame);
-        codec = createCodec(width, height);
         thread.start();
         handler = new Handler(thread.getLooper());
+        handler.post(() -> startDecoder(format, surface, width, height));
+    }
+
+    private void startDecoder(MediaFormat format, Surface surface, int width, int height) {
+        if (closed) {
+            return;
+        }
         try {
-            codec.setCallback(new MediaCodec.Callback() {
+            MediaCodec candidate = createCodec(width, height);
+            if (supportsDecodeOrder(candidate)) {
+                // The Mac encodes H.264 with frame reordering disabled. Qualcomm can
+                // emit decoded pictures directly instead of waiting for display reordering.
+                MediaFormat tuned = new MediaFormat(format);
+                tuned.setInteger(QTI_DECODE_ORDER, 1);
+                String name = candidate.getName();
+                try {
+                    configure(candidate, tuned, surface);
+                    decodeOrder = true;
+                    Log.i(TAG, "Decode order enabled for " + name);
+                    return;
+                } catch (RuntimeException error) {
+                    if (closed) {
+                        return;
+                    }
+                    if (!surface.isValid()) {
+                        onError.accept("Se perdió la superficie de vídeo.");
+                        return;
+                    }
+                    REJECTED_DECODE_ORDER.add(name);
+                    Log.w(TAG, "Retrying the decoder with its default picture order", error);
+                    candidate = createCodec(width, height);
+                }
+            }
+            configure(candidate, format, surface);
+        } catch (IOException | RuntimeException error) {
+            Log.w(TAG, "Unable to start the H.264 decoder", error);
+            onError.accept("La tablet no pudo iniciar el decodificador H.264.");
+        }
+    }
+
+    private static boolean supportsDecodeOrder(MediaCodec candidate) {
+        String name = candidate.getName();
+        if (!name.startsWith("c2.qti.") || REJECTED_DECODE_ORDER.contains(name)) {
+            return false;
+        }
+        try {
+            return candidate.getSupportedVendorParameters().contains(QTI_DECODE_ORDER);
+        } catch (IllegalStateException error) {
+            return false;
+        }
+    }
+
+    private void configure(MediaCodec candidate, MediaFormat format, Surface surface) {
+        try {
+            candidate.setCallback(new MediaCodec.Callback() {
                 @Override public void onInputBufferAvailable(MediaCodec source, int index) {
-                    if (!closed) {
+                    if (isCurrent(source)) {
                         inputs.addLast(index);
                         feed();
                     }
                 }
 
                 @Override public void onOutputBufferAvailable(MediaCodec source, int index, MediaCodec.BufferInfo info) {
-                    if (!closed) {
+                    if (isCurrent(source)) {
                         try {
                             source.releaseOutputBuffer(index, true);
                             if (!presented) {
@@ -70,17 +129,29 @@ final class VideoDecoder implements AutoCloseable {
                 @Override public void onOutputFormatChanged(MediaCodec source, MediaFormat format) {}
 
                 @Override public void onError(MediaCodec source, MediaCodec.CodecException error) {
-                    if (!closed) {
+                    if (isCurrent(source)) {
+                        if (decodeOrder) {
+                            REJECTED_DECODE_ORDER.add(source.getName());
+                        }
                         onError.accept("Falló el decodificador H.264.");
                     }
                 }
             }, handler);
-            codec.configure(format, surface, null, 0);
-            codec.start();
+            candidate.configure(format, surface, null, 0);
+            candidate.start();
+            codec = candidate;
         } catch (RuntimeException error) {
-            close();
-            throw new IOException("La tablet no pudo iniciar el decodificador H.264.", error);
+            try {
+                candidate.release();
+            } catch (RuntimeException releaseError) {
+                error.addSuppressed(releaseError);
+            }
+            throw error;
         }
+    }
+
+    private boolean isCurrent(MediaCodec source) {
+        return !closed && source == codec;
     }
 
     private static MediaCodec createCodec(int width, int height) throws IOException {
@@ -182,7 +253,9 @@ final class VideoDecoder implements AutoCloseable {
         handler.post(() -> {
             frames.clear();
             inputs.clear();
-            codec.release();
+            if (codec != null) {
+                codec.release();
+            }
         });
         thread.quitSafely();
     }
