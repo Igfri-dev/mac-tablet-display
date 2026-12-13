@@ -65,6 +65,7 @@ public final class MainActivity extends Activity implements Connection.Listener 
     private CheckBox smoothVideo;
     private SharedPreferences settings;
     private FileVaultDialog fileVaultDialog;
+    private RemoteSignInDialog remoteSignIn;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -124,7 +125,7 @@ public final class MainActivity extends Activity implements Connection.Listener 
         usbButton.setOnClickListener(v -> connect(true));
         form.addView(usbButton, new LinearLayout.LayoutParams(-1, dp(52)));
         fileVaultButton = button("Desbloquear FileVault", false);
-        fileVaultButton.setOnClickListener(v -> showFileVault());
+        fileVaultButton.setOnClickListener(v -> showFileVault(false));
         form.addView(fileVaultButton, new LinearLayout.LayoutParams(-1, dp(52)));
         cancelButton = button("Cancelar", false);
         cancelButton.setOnClickListener(v -> disconnect("Conexión cancelada."));
@@ -162,8 +163,9 @@ public final class MainActivity extends Activity implements Connection.Listener 
         connect(usb, 0);
     }
 
-    private void showFileVault() {
+    private void showFileVault(boolean desktopOnly) {
         fileVaultDialog = new FileVaultDialog(this, settings, address.getText().toString().trim(),
+                desktopOnly,
                 (host, result) -> {
                     address.setText(host);
                     if (result == FileVaultSsh.Result.UNLOCKED) {
@@ -171,8 +173,21 @@ public final class MainActivity extends Activity implements Connection.Listener 
                     } else {
                         connect(false);
                     }
-                });
+                }, this::openRemoteSignIn);
         fileVaultDialog.show();
+    }
+
+    private void openRemoteSignIn(FileVaultSsh.Target target, byte[] password) {
+        int displayPort = Integer.parseInt(DEFAULT_PORT);
+        try {
+            int requested = Integer.parseInt(port.getText().toString().trim());
+            if (requested > 0 && requested <= 65535) displayPort = requested;
+        } catch (NumberFormatException ignored) {}
+        remoteSignIn = new RemoteSignInDialog(this, target, displayPort, () -> {
+            address.setText(target.host());
+            connect(false);
+        });
+        remoteSignIn.show(password);
     }
 
     private void connect(boolean usb, long deadline) {
@@ -225,7 +240,14 @@ public final class MainActivity extends Activity implements Connection.Listener 
         }
         networkButton.setEnabled(false);
         usbButton.setEnabled(false);
-        fileVaultButton.setEnabled(false);
+        fileVaultButton.setEnabled(bootDeadline != 0);
+        if (bootDeadline != 0) {
+            fileVaultButton.setText("Iniciar sesión en el Mac");
+            fileVaultButton.setOnClickListener(v -> {
+                disconnect("FileVault desbloqueado.");
+                showFileVault(true);
+            });
+        }
         address.setEnabled(false);
         port.setEnabled(false);
         code.setEnabled(false);
@@ -342,7 +364,7 @@ public final class MainActivity extends Activity implements Connection.Listener 
                 mainHandler.postDelayed(reconnect, 500L * retries);
             } else {
                 disconnect(retry && bootDeadline != 0
-                        ? "FileVault se desbloqueó. El servidor estará disponible al iniciar sesión en el Mac."
+                        ? "FileVault se desbloqueó. Abre «Pantalla de inicio» para iniciar sesión en el Mac."
                         : reason);
             }
         });
@@ -409,6 +431,10 @@ public final class MainActivity extends Activity implements Connection.Listener 
         if (fileVaultDialog != null) {
             fileVaultDialog.dismiss();
             fileVaultDialog = null;
+        }
+        if (remoteSignIn != null) {
+            remoteSignIn.dismiss();
+            remoteSignIn = null;
         }
         mainHandler.removeCallbacks(reconnect);
         if (destination != null) {

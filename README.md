@@ -26,7 +26,10 @@ En un Mac con Apple silicon y macOS 26 o posterior, habilita **Inicio de sesión
 
 1. Antes de reiniciar, copia la huella pública del equipo con **Huella SSH** en la app del Mac. También puedes consultarla directamente en el Mac con `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`.
 2. Conecta la tablet a la red del router. En el visor, pulsa **Desbloquear FileVault** y usa la IP del Mac en esa red, el nombre corto de tu cuenta, la huella verificada y la contraseña.
-3. Tras la confirmación de FileVault, el visor intenta conectar al servidor con el código de emparejamiento existente durante 90 segundos. Si macOS queda en la pantalla de inicio de sesión, primero debe abrirse una sesión gráfica. El visor conserva la IP, el usuario y la huella después de verificar el Mac. La contraseña solo se usa para el intento actual.
+3. Tras la confirmación de FileVault, el visor intenta conectar al servidor con el código de emparejamiento existente durante 90 segundos. Si macOS queda esperando en la pantalla de inicio de sesión, pulsa **Iniciar sesión en el Mac**. También puedes abrir **Pantalla de inicio** desde el formulario de FileVault.
+4. Para ese paso, habilita previamente **Compartir pantalla** en macOS y permite acceso a tu cuenta. El visor abre la pantalla de inicio mediante un túnel SSH con la misma huella del Mac. Si la pantalla solicita la contraseña, toca el campo y usa **Teclado**. Cuando el servidor de vídeo esté disponible, el visor se conecta con el código de emparejamiento. [Opciones de Compartir pantalla](https://support.apple.com/es-es/guide/mac-help/-mh11848/mac)
+
+El visor conserva la IP, el usuario y la huella después de verificar el Mac. La contraseña solo se usa para el intento actual.
 
 ## Instalar en la tablet
 

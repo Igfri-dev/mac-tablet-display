@@ -29,13 +29,18 @@ final class FileVaultDialog {
     private final EditText password;
     private final TextView status;
     private final BiConsumer<String, FileVaultSsh.Result> onUnlocked;
+    private final BiConsumer<FileVaultSsh.Target, byte[]> onScreenLogin;
+    private final boolean desktopOnly;
     private FileVaultSsh pending;
 
-    FileVaultDialog(Activity activity, SharedPreferences settings, String displayHost,
-            BiConsumer<String, FileVaultSsh.Result> onUnlocked) {
+    FileVaultDialog(Activity activity, SharedPreferences settings, String displayHost, boolean desktopOnly,
+            BiConsumer<String, FileVaultSsh.Result> onUnlocked,
+            BiConsumer<FileVaultSsh.Target, byte[]> onScreenLogin) {
         this.activity = activity;
         this.settings = settings;
         this.onUnlocked = onUnlocked;
+        this.onScreenLogin = onScreenLogin;
+        this.desktopOnly = desktopOnly;
         ScrollView scroll = new ScrollView(activity);
         LinearLayout form = new LinearLayout(activity);
         form.setOrientation(LinearLayout.VERTICAL);
@@ -59,9 +64,12 @@ final class FileVaultDialog {
         status = new TextView(activity);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         form.addView(status);
-        dialog = new AlertDialog.Builder(activity).setTitle("Desbloquear FileVault")
+        AlertDialog.Builder builder = new AlertDialog.Builder(activity)
+                .setTitle(desktopOnly ? "Iniciar sesión en el Mac" : "Desbloquear FileVault")
                 .setView(scroll).setNegativeButton("Cancelar", null)
-                .setPositiveButton("Desbloquear", null).create();
+                .setPositiveButton(desktopOnly ? "Conectar pantalla" : "Desbloquear", null);
+        if (!desktopOnly) builder.setNeutralButton("Pantalla de inicio", null);
+        dialog = builder.create();
         dialog.setOnDismissListener(ignored -> {
             password.getText().clear();
             if (pending != null) {
@@ -74,7 +82,10 @@ final class FileVaultDialog {
     void show() {
         dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         dialog.show();
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(ignored -> submit());
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(ignored -> submit(desktopOnly));
+        if (!desktopOnly) {
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(ignored -> submit(true));
+        }
     }
 
     void dismiss() {
@@ -95,7 +106,8 @@ final class FileVaultDialog {
         return input;
     }
 
-    private void submit() {
+    private void submit(boolean screenLogin) {
+        if (pending != null) return;
         String address = host.getText().toString().trim();
         if (address.startsWith("[") && address.endsWith("]")) {
             address = address.substring(1, address.length() - 1);
@@ -117,6 +129,11 @@ final class FileVaultDialog {
         encoded.get(secret);
         Arrays.fill(characters, '\0');
         Arrays.fill(encoded.array(), (byte) 0);
+        if (screenLogin) {
+            dialog.dismiss();
+            onScreenLogin.accept(target, secret);
+            return;
+        }
 
         Button submit = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
         submit.setEnabled(false);

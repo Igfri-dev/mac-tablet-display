@@ -1,5 +1,6 @@
 package com.mactablet.display;
 
+import com.jcraft.jsch.ChannelDirectTCPIP;
 import com.jcraft.jsch.HostKey;
 import com.jcraft.jsch.HostKeyRepository;
 import com.jcraft.jsch.JSch;
@@ -30,6 +31,7 @@ final class FileVaultSsh implements AutoCloseable {
     private static final String UNLOCKED_NOTICE = "System successfully unlocked.";
 
     private Socket transport;
+    private Session authenticated;
     private boolean closed;
 
     Result unlock(Target target, byte[] password) {
@@ -37,14 +39,7 @@ final class FileVaultSsh implements AutoCloseable {
         UnlockPrompt prompt = new UnlockPrompt();
         Session connecting = null;
         try {
-            connecting = new JSch().getSession(target.user(), target.host(), 22);
-            connecting.setHostKeyRepository(hostKey);
-            connecting.setConfig("StrictHostKeyChecking", "yes");
-            connecting.setConfig("server_host_key", "ssh-ed25519");
-            connecting.setConfig("PreferredAuthentications", "keyboard-interactive,password");
-            connecting.setConfig("MaxAuthTries", "1");
-            connecting.setUserInfo(prompt);
-            connecting.setSocketFactory(new Transport());
+            connecting = sshSession(target, hostKey, prompt);
             connecting.setPassword(password);
             Arrays.fill(password, (byte) 0);
             connecting.connect(TIMEOUT_MS);
@@ -70,14 +65,65 @@ final class FileVaultSsh implements AutoCloseable {
         }
     }
 
+    private Session sshSession(Target target, Fingerprint fingerprint, UnlockPrompt prompt) throws JSchException {
+        Session session = new JSch().getSession(target.user(), target.host(), 22);
+        session.setHostKeyRepository(fingerprint);
+        session.setConfig("StrictHostKeyChecking", "yes");
+        session.setConfig("server_host_key", "ssh-ed25519");
+        session.setConfig("PreferredAuthentications", "keyboard-interactive,password");
+        session.setConfig("MaxAuthTries", "1");
+        session.setUserInfo(prompt);
+        session.setSocketFactory(new Transport());
+        return session;
+    }
+
+    ChannelDirectTCPIP openScreen(Target target, byte[] password) throws IOException {
+        Fingerprint fingerprint = new Fingerprint(target.fingerprint());
+        UnlockPrompt prompt = new UnlockPrompt();
+        Session session = null;
+        try {
+            session = sshSession(target, fingerprint, prompt);
+            session.setPassword(password);
+            session.connect(TIMEOUT_MS);
+            session.setServerAliveInterval(10_000);
+            session.setServerAliveCountMax(3);
+            synchronized (this) {
+                if (closed) {
+                    throw new IOException("Conexión cancelada.");
+                }
+                authenticated = session;
+            }
+            ChannelDirectTCPIP channel = (ChannelDirectTCPIP) session.openChannel("direct-tcpip");
+            channel.setHost("127.0.0.1");
+            channel.setPort(5900);
+            return channel;
+        } catch (JSchException error) {
+            if (session != null) session.disconnect();
+            if (fingerprint.mismatch) {
+                throw new IOException("La huella SSH del Mac no coincide.", error);
+            }
+            if (prompt.unlocked) {
+                throw new IOException("FileVault se desbloqueó. Espera a que arranque macOS y vuelve a conectar.", error);
+            }
+            if (error.getMessage() != null && error.getMessage().startsWith("Auth fail")) {
+                throw new IOException("El Mac rechazó el usuario o la contraseña.", error);
+            }
+            throw new IOException("No se pudo conectar por SSH al Mac de forma segura.", error);
+        }
+    }
+
     @Override
     public void close() {
         Socket current;
+        Session session;
         synchronized (this) {
             closed = true;
             current = transport;
             transport = null;
+            session = authenticated;
+            authenticated = null;
         }
+        if (session != null) session.disconnect();
         if (current != null) {
             try {
                 current.close();
