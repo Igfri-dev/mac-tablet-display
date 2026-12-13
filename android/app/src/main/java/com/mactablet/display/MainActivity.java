@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.SystemClock;
@@ -17,6 +18,7 @@ import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -36,13 +38,14 @@ public final class MainActivity extends Activity implements Connection.Listener 
     private static final String USB_HOST = "127.0.0.1";
     private static final String DEFAULT_PORT = "47774";
 
-    private record Destination(String host, int port, String pairing) {}
+    private record Destination(String host, int port, String pairing, boolean smoothVideo) {}
 
     private static final int MAX_RETRIES = 5;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final Runnable reconnect = this::startConnection;
     private Destination destination;
     private boolean foreground;
+    private boolean directVideoFailed;
     private int retries;
     private long firstFrameAt;
     private Connection session;
@@ -56,6 +59,7 @@ public final class MainActivity extends Activity implements Connection.Listener 
     private Button networkButton;
     private Button usbButton;
     private Button cancelButton;
+    private CheckBox smoothVideo;
     private SharedPreferences settings;
 
     @Override
@@ -119,6 +123,18 @@ public final class MainActivity extends Activity implements Connection.Listener 
         cancelButton.setOnClickListener(v -> disconnect("Conexión cancelada."));
         cancelButton.setVisibility(View.GONE);
         form.addView(cancelButton, new LinearLayout.LayoutParams(-1, dp(52)));
+        smoothVideo = null;
+        if (Build.VERSION.SDK_INT >= DirectVideoSurface.MIN_API) {
+            smoothVideo = new CheckBox(this);
+            smoothVideo.setText("Priorizar fluidez de vídeo");
+            smoothVideo.setTextColor(Color.WHITE);
+            smoothVideo.setButtonTintList(ColorStateList.valueOf(ACCENT));
+            smoothVideo.setChecked(settings.getBoolean("smoothVideo", false));
+            smoothVideo.setOnCheckedChangeListener((button, checked) ->
+                    settings.edit().putBoolean("smoothVideo", checked).apply());
+            form.addView(smoothVideo);
+            form.addView(label("Puede aumentar los FPS con mucho movimiento y sumar unos milisegundos de latencia.", 14, MUTED));
+        }
         addSpacing(form, 6);
         form.addView(label("Para USB, configura adb reverse en el Mac. Por red puedes usar Wi‑Fi o una VPN.", 14, MUTED));
         addSpacing(form, 6);
@@ -159,7 +175,8 @@ public final class MainActivity extends Activity implements Connection.Listener 
             status.setText(R.string.invalid_pairing);
             return;
         }
-        destination = new Destination(host, localPort, pairing);
+        destination = new Destination(host, localPort, pairing, smoothVideo != null && smoothVideo.isChecked());
+        directVideoFailed = false;
         retries = 0;
         startConnection();
     }
@@ -185,6 +202,9 @@ public final class MainActivity extends Activity implements Connection.Listener 
         address.setEnabled(false);
         port.setEnabled(false);
         code.setEnabled(false);
+        if (smoothVideo != null) {
+            smoothVideo.setEnabled(false);
+        }
         cancelButton.setVisibility(View.VISIBLE);
         status.setText(message);
     }
@@ -195,7 +215,8 @@ public final class MainActivity extends Activity implements Connection.Listener 
                 .putString("pairing", code.getText().toString().replaceAll("\\s+", "")).apply();
         viewer = new FrameLayout(this);
         viewer.setBackgroundColor(0xff070b11);
-        remoteView = new RemoteView(this, connection, width, height);
+        remoteView = new RemoteView(this, connection, width, height,
+                destination.smoothVideo() && !directVideoFailed, () -> retryWithStandardVideo(connection));
         viewer.addView(remoteView, new FrameLayout.LayoutParams(-1, -1));
         waiting = label("Esperando la primera imagen del Mac…", 18, Color.WHITE);
         FrameLayout.LayoutParams waitingLayout = new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER);
@@ -208,6 +229,15 @@ public final class MainActivity extends Activity implements Connection.Listener 
             controller.hide(WindowInsets.Type.systemBars());
         }
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+
+    private void retryWithStandardVideo(Connection connection) {
+        runOnUiThread(() -> {
+            if (session == connection && !directVideoFailed) {
+                directVideoFailed = true;
+                connection.directVideoFailed();
+            }
+        });
     }
 
     private void disconnect(String message) {
@@ -262,6 +292,9 @@ public final class MainActivity extends Activity implements Connection.Listener 
         runOnUiThread(() -> {
             if (session != connection || isFinishing()) {
                 return;
+            }
+            if (connection.shouldRetryWithStandardVideo()) {
+                directVideoFailed = true;
             }
             if (firstFrameAt >= 0 && SystemClock.elapsedRealtime() - firstFrameAt >= 10_000) {
                 retries = 0;

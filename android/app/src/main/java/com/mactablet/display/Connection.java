@@ -55,6 +55,7 @@ final class Connection {
     private boolean playing;
     private volatile String videoError;
     private volatile boolean surfaceLost;
+    private volatile boolean directSurface;
     private volatile boolean closed;
     private volatile Socket socket;
 
@@ -189,8 +190,17 @@ final class Connection {
         close();
     }
 
-    void attachSurface(Surface ready) {
+    void directVideoFailed() {
+        videoFailed("La presentación directa falló. Se volverá a usar el modo estándar.");
+    }
+
+    boolean shouldRetryWithStandardVideo() {
+        return directSurface && videoError != null;
+    }
+
+    void attachSurface(Surface ready, boolean direct) {
         synchronized (surfaces) {
+            directSurface = direct;
             surface = ready;
             surfaces.notifyAll();
         }

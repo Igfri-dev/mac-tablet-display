@@ -3,6 +3,8 @@ package com.mactablet.display;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.RectF;
+import android.os.Build;
+import android.util.Log;
 import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.PointerIcon;
@@ -24,6 +26,7 @@ final class RemoteView extends FrameLayout {
     private final int videoWidth;
     private final int videoHeight;
     private final int touchSlop;
+    private DirectVideoSurface directVideo;
     private int pointer = -1;
     private int button;
     private int capturedButton = -1;
@@ -43,7 +46,8 @@ final class RemoteView extends FrameLayout {
     private float scrollX;
     private float scrollY;
 
-    RemoteView(Context context, Connection connection, int width, int height) {
+    RemoteView(Context context, Connection connection, int width, int height, boolean smoothVideo,
+               Runnable directVideoFailed) {
         super(context);
         this.connection = connection;
         videoWidth = width;
@@ -60,16 +64,34 @@ final class RemoteView extends FrameLayout {
         addView(surface, new FrameLayout.LayoutParams(-1, -1));
         surface.getHolder().addCallback(new SurfaceHolder.Callback() {
             @Override public void surfaceCreated(SurfaceHolder holder) {
+                if (smoothVideo && Build.VERSION.SDK_INT >= DirectVideoSurface.MIN_API) {
+                    try {
+                        directVideo = new DirectVideoSurface(surface, videoWidth, videoHeight, directVideoFailed);
+                        connection.attachSurface(directVideo.surface(), true);
+                    } catch (RuntimeException error) {
+                        Log.w("MacDisplayVideo", "Unable to open direct presentation", error);
+                        directVideoFailed.run();
+                    }
+                    return;
+                }
                 Surface target = holder.getSurface();
                 target.setFrameRate(120, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT,
                         Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS);
-                connection.attachSurface(target);
+                connection.attachSurface(target, false);
             }
 
-            @Override public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {}
+            @Override public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
+                if (directVideo != null && Build.VERSION.SDK_INT >= DirectVideoSurface.MIN_API) {
+                    directVideo.resize(surface.getWidth(), surface.getHeight());
+                }
+            }
 
             @Override public void surfaceDestroyed(SurfaceHolder holder) {
                 connection.surfaceLost();
+                if (directVideo != null && Build.VERSION.SDK_INT >= DirectVideoSurface.MIN_API) {
+                    directVideo.close();
+                    directVideo = null;
+                }
             }
         });
     }
