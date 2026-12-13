@@ -59,6 +59,7 @@
       "lost_pings": null
     },
     "wifi_router": {
+      "wifi_standard": "802.11ax",
       "frequency_mhz": 5220,
       "channel": 44,
       "runs": [
@@ -108,6 +109,9 @@
       "lost_pings": 0
     },
     "wifi_directo": {
+      "access_point": "Mac mini M4 integrated Wi-Fi",
+      "access_point_radio": "Wi-Fi 6E",
+      "wifi_standard": "802.11ax",
       "frequency_mhz": 5180,
       "channel": 36,
       "runs": [

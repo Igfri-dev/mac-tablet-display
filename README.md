@@ -88,13 +88,15 @@ Para invalidar un código, detén el servidor, elimina el archivo `~/Library/App
 
 ## Mediciones de rendimiento
 
-Mediciones con el visor Android **v0.3.6** en modo estándar, un Mac mini M4 y una Galaxy Tab S8 Ultra con Android 16. La pantalla virtual estaba a **1920 × 1200 y 120 Hz**. Para cada conexión se hicieron dos pruebas de 12 segundos con movimiento a pantalla completa. El cable negoció a **480 Mb/s** y ambas conexiones Wi‑Fi usaron **5 GHz**.
+Mediciones con el visor Android **v0.3.6** en modo estándar, un Mac mini M4 y una Galaxy Tab S8 Ultra con Android 16. La pantalla virtual estaba a **1920 × 1200 y 120 Hz**. Para cada conexión se hicieron dos pruebas de 12 segundos con movimiento a pantalla completa. El cable negoció a **480 Mb/s**.
+
+Ambos enlaces inalámbricos usaron **Wi‑Fi 6 (802.11ax) en 5 GHz**. En la prueba del router, la tablet usó el canal 44 y el Mac se conectó al router por Ethernet. En la prueba de Wi‑Fi directo, el Mac creó el punto de acceso en el canal 36 con su radio integrada, que admite Wi‑Fi 6E. [Especificaciones del Mac mini M4](https://support.apple.com/es-es/121555)
 
 | Conexión | FPS promedio | Presentación en Android p50 / p95 | Ping p50 / p95 |
 | --- | ---: | ---: | ---: |
 | USB-C | 72,7 | 19,7 / 25,7 ms | — |
-| Wi‑Fi del router | 88,4 | 19,2 / 24,2 ms | 12,1 / 22,2 ms |
-| Wi‑Fi directo, canal 36 | 99,9 | 20,1 / 24,3 ms | 5,6 / 10,7 ms |
+| Wi‑Fi del router, canal 44 | 88,4 | 19,2 / 24,2 ms | 12,1 / 22,2 ms |
+| Wi‑Fi directo del Mac, canal 36 | 99,9 | 20,1 / 24,3 ms | 5,6 / 10,7 ms |
 
 ![Barras horizontales de cuadros por segundo presentados en USB-C, Wi-Fi del router y Wi-Fi directo](docs/rendimiento/fps-por-conexion.png)
 

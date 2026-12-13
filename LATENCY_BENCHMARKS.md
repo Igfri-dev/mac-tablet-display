@@ -5,8 +5,8 @@
 El Mac mini M4 capturó una pantalla virtual de 1920 × 1200 a 120 Hz. El paquete del servidor instalado conservaba la versión 0.3.0. La Galaxy Tab S8 Ultra con Android 16 y el visor v0.3.6 reprodujo el vídeo H.264 en el modo estándar. Usamos un patrón de movimiento a pantalla completa, con dos ventanas de 12 segundos por conexión. El patrón se mantuvo cerca de 120 actualizaciones por segundo.
 
 - **USB-C**. Vídeo por `adb reverse` con el Wi-Fi de la tablet apagado. El enlace USB negoció 480 Mb/s.
-- **Wi-Fi del router**. La tablet se conectó por Wi-Fi y el Mac al router por Ethernet.
-- **Wi-Fi directo**. El Mac mantuvo Internet por Ethernet y creó el punto de acceso de 5 GHz en el canal 36.
+- **Wi-Fi del router**. La tablet se conectó por Wi‑Fi 6 (802.11ax) en 5 GHz, canal 44. El Mac se conectó al router por Ethernet.
+- **Wi-Fi directo**. El Mac mantuvo Internet por Ethernet y creó el punto de acceso con su radio Wi‑Fi 6E integrada. La tablet se conectó por Wi‑Fi 6 (802.11ax) en 5 GHz, canal 36. [Especificaciones del Mac mini M4](https://support.apple.com/es-es/121555)
 
 El gráfico de FPS usa el promedio de las dos pruebas y muestra ambos valores como puntos. El gráfico de presentación usa el promedio de las medianas y el promedio de los p95 de las dos pruebas. Ese tramo empieza cuando el visor entrega el cuadro a MediaCodec y termina en SurfaceFlinger. Para medir el enlace por Wi-Fi usamos 55 pings de la tablet al Mac por prueba durante el streaming y calculamos los percentiles de ambas series juntas. Por USB, `adb reverse` transporta TCP y el ping a localhost solo mediría el bucle local de Android.
 
