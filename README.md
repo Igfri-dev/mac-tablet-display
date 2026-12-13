@@ -74,9 +74,17 @@ La salida se publica con Core Audio mientras el visor está conectado. El audio 
 
 Para invalidar un código, detén el servidor, elimina el archivo `~/Library/Application Support/MacTabletDisplay/identity.json` y vuelve a iniciarlo. Eso genera un código nuevo que debes introducir en la tablet. Hazlo también si compartiste el código por error.
 
-## Medición de vídeo
+## Mediciones de rendimiento
 
-La [auditoría](LATENCY_AUDIT.md) describe la ruta de vídeo. Los [benchmarks](LATENCY_BENCHMARKS.md) incluyen el procedimiento para medir FPS y el tramo observable en Android.
+Mediciones de **v0.3.4** en un Mac mini M4 y una Galaxy Tab S8 Ultra con Android 16. La pantalla virtual estaba a 1920 × 1200 y 120 Hz. Se usó una animación ligera con el audio desactivado. Las barras de tiempo muestran la mediana (p50) y las marcas indican el p95.
+
+![Rendimiento por Wi-Fi y USB-C, con latencia de vídeo, latencia de input y cuadros por segundo](docs/rendimiento/resumen-rendimiento.png)
+
+![Duración por etapa de vídeo, desde la captura hasta la presentación de SurfaceFlinger](docs/rendimiento/etapas-video.png)
+
+![Duración por etapa del input, desde el visor Android hasta la publicación en Quartz](docs/rendimiento/etapas-input.png)
+
+La presentación se midió hasta el compositor de Android. La primera etapa de vídeo, desde AppKit hasta ScreenCaptureKit, corresponde a una prueba local separada. La [auditoría](LATENCY_AUDIT.md) describe la ruta de vídeo y los [benchmarks](LATENCY_BENCHMARKS.md) incluyen un procedimiento reproducible para medir FPS y presentación.
 
 ## Entornos de prueba
 
