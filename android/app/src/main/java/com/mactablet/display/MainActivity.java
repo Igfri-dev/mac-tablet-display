@@ -41,9 +41,11 @@ public final class MainActivity extends Activity implements Connection.Listener 
     private record Destination(String host, int port, String pairing, boolean smoothVideo) {}
 
     private static final int MAX_RETRIES = 5;
-    private static final long BOOT_TIMEOUT_MS = 90_000;
+    private static final long BOOT_TIMEOUT_MS = 12_000;
+    private static final String BOOT_STATUS = "FileVault desbloqueado. Esperando el escritorio del Mac…";
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final Runnable reconnect = this::startConnection;
+    private final Runnable bootSignIn = this::enterBootSignIn;
     private Destination destination;
     private boolean foreground;
     private boolean directVideoFailed;
@@ -177,6 +179,12 @@ public final class MainActivity extends Activity implements Connection.Listener 
         fileVaultDialog.show();
     }
 
+    private void enterBootSignIn() {
+        if (!foreground || isFinishing()) return;
+        disconnect("FileVault desbloqueado. El Mac está listo para iniciar sesión.");
+        showFileVault(true);
+    }
+
     private void openRemoteSignIn(FileVaultSsh.Target target, byte[] password) {
         int displayPort = Integer.parseInt(DEFAULT_PORT);
         try {
@@ -207,10 +215,18 @@ public final class MainActivity extends Activity implements Connection.Listener 
                 throw new IllegalArgumentException();
             }
         } catch (IllegalArgumentException error) {
+            if (deadline != 0) {
+                enterBootSignIn();
+                return;
+            }
             status.setText(R.string.invalid_address);
             return;
         }
         if (!pairing.matches("[A-Za-z0-9_-]{43}")) {
+            if (deadline != 0) {
+                enterBootSignIn();
+                return;
+            }
             status.setText(R.string.invalid_pairing);
             return;
         }
@@ -225,11 +241,21 @@ public final class MainActivity extends Activity implements Connection.Listener 
         if (!foreground || destination == null || session != null) {
             return;
         }
+        if (bootDeadline != 0) {
+            long remaining = bootDeadline - SystemClock.elapsedRealtime();
+            if (remaining <= 0) {
+                enterBootSignIn();
+                return;
+            }
+            mainHandler.removeCallbacks(bootSignIn);
+            mainHandler.postDelayed(bootSignIn, remaining);
+        }
         firstFrameAt = -1;
         Connection connection = new Connection(destination.host(), destination.port(), destination.pairing(), this);
         session = connection;
-        showConnecting(bootDeadline != 0 ? "Esperando a que abra el escritorio del Mac…"
-                : getString(R.string.connecting));
+        if (bootDeadline == 0 || !BOOT_STATUS.contentEquals(status.getText())) {
+            showConnecting(bootDeadline == 0 ? getString(R.string.connecting) : BOOT_STATUS);
+        }
         connection.start();
     }
 
@@ -243,10 +269,7 @@ public final class MainActivity extends Activity implements Connection.Listener 
         fileVaultButton.setEnabled(bootDeadline != 0);
         if (bootDeadline != 0) {
             fileVaultButton.setText("Iniciar sesión en el Mac");
-            fileVaultButton.setOnClickListener(v -> {
-                disconnect("FileVault desbloqueado.");
-                showFileVault(true);
-            });
+            fileVaultButton.setOnClickListener(v -> enterBootSignIn());
         }
         address.setEnabled(false);
         port.setEnabled(false);
@@ -293,6 +316,7 @@ public final class MainActivity extends Activity implements Connection.Listener 
         destination = null;
         bootDeadline = 0;
         mainHandler.removeCallbacks(reconnect);
+        mainHandler.removeCallbacks(bootSignIn);
         showDisconnected(message);
     }
 
@@ -314,6 +338,7 @@ public final class MainActivity extends Activity implements Connection.Listener 
         runOnUiThread(() -> {
             if (session == connection) {
                 bootDeadline = 0;
+                mainHandler.removeCallbacks(bootSignIn);
                 showViewer(connection, width, height);
             }
         });
@@ -350,12 +375,13 @@ public final class MainActivity extends Activity implements Connection.Listener 
             if (firstFrameAt >= 0 && SystemClock.elapsedRealtime() - firstFrameAt >= 10_000) {
                 retries = 0;
             }
-            if (retry && foreground && destination != null && bootDeadline != 0
-                    && SystemClock.elapsedRealtime() < bootDeadline) {
-                String message = "FileVault desbloqueado. Esperando el escritorio del Mac…";
-                showDisconnected(message);
-                showConnecting(message);
-                mainHandler.postDelayed(reconnect, 3_000);
+            if (retry && foreground && destination != null && bootDeadline != 0) {
+                session = null;
+                if (SystemClock.elapsedRealtime() >= bootDeadline) {
+                    enterBootSignIn();
+                } else {
+                    mainHandler.postDelayed(reconnect, 3_000);
+                }
             } else if (retry && foreground && destination != null && bootDeadline == 0 && retries < MAX_RETRIES) {
                 retries++;
                 String message = reason + " Reconectando (" + retries + "/" + MAX_RETRIES + ")…";
@@ -363,9 +389,7 @@ public final class MainActivity extends Activity implements Connection.Listener 
                 showConnecting(message);
                 mainHandler.postDelayed(reconnect, 500L * retries);
             } else {
-                disconnect(retry && bootDeadline != 0
-                        ? "FileVault se desbloqueó. Abre «Pantalla de inicio» para iniciar sesión en el Mac."
-                        : reason);
+                disconnect(reason);
             }
         });
     }
@@ -437,6 +461,7 @@ public final class MainActivity extends Activity implements Connection.Listener 
             remoteSignIn = null;
         }
         mainHandler.removeCallbacks(reconnect);
+        mainHandler.removeCallbacks(bootSignIn);
         if (destination != null) {
             showDisconnected("Sesión en pausa.");
         }

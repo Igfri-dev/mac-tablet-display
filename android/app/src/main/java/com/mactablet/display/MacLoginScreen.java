@@ -1,6 +1,7 @@
 package com.mactablet.display;
 
 import android.graphics.Bitmap;
+import android.util.Log;
 
 import com.jcraft.jsch.ChannelDirectTCPIP;
 import com.jcraft.jsch.JSchException;
@@ -36,6 +37,7 @@ final class MacLoginScreen implements AutoCloseable {
     private static final int RAW = 0;
     private static final int DESKTOP_SIZE = -223;
     private static final int APPLE_ACCOUNT = 30;
+    private static final String TAG = "MacTabletLogin";
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final FileVaultSsh ssh = new FileVaultSsh();
@@ -44,6 +46,7 @@ final class MacLoginScreen implements AutoCloseable {
     private volatile DataOutputStream output;
     private DataInputStream input;
     private Bitmap canvas;
+    private boolean firstFrame;
 
     MacLoginScreen(Listener listener) {
         this.listener = listener;
@@ -65,6 +68,7 @@ final class MacLoginScreen implements AutoCloseable {
             }
             try {
                 authenticate(target.user(), password);
+                Log.i(TAG, "Screen Sharing authenticated over SSH");
             } finally {
                 Arrays.fill(password, (byte) 0);
             }
@@ -228,7 +232,13 @@ final class MacLoginScreen implements AutoCloseable {
                 throw new IOException("Codificación de pantalla incompatible.");
             }
         }
-        if (changed && !resized) listener.frame(canvas.copy(Bitmap.Config.ARGB_8888, false));
+        if (changed && !resized) {
+            if (!firstFrame) {
+                firstFrame = true;
+                Log.i(TAG, "Received first Screen Sharing frame");
+            }
+            listener.frame(canvas.copy(Bitmap.Config.ARGB_8888, false));
+        }
         requestFrame(!resized);
     }
 
